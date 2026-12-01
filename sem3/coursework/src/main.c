@@ -127,7 +127,7 @@ static void run_family(char *name, _Bool sparse) {
         size_t dijkstra_b = list_b + output_b;  // graph + all-pairs result
         size_t floyd_b = matrix_b;              // result is written in place
 
-        double dijkstra_time, floyd_time;
+        double dijkstra_time = 0, floyd_time = 0;
         int *dijkstra_dist = measure_dijkstra(l, ITERS, &dijkstra_time);
         int *floyd_dist = measure_floyd(m, ITERS, &floyd_time);
         if (!dijkstra_dist || !floyd_dist) {
