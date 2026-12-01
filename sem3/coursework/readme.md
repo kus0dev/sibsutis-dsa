@@ -6,6 +6,12 @@
 
 Implement both algorithms in C. Compare their efficiency on sparse and dense graphs with different numbers of vertices, measure execution time and memory usage, and include the results in the report.
 
+## Requirements
+
+1. Research and implement the selected algorithms in C, conduct an experimental study, and include the results in the report.
+2. Write a report according to the template.
+3. Create a 3-5 minute presentation about the algorithms, their efficiency, and applicability depending on the dataset.
+
 ## Functions
 
 Graph functions in `graph.{h,c}`:
