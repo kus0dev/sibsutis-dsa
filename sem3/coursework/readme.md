@@ -54,11 +54,13 @@ mkdir -p out
 ./build/bin/coursework sparse > out/sparse.csv
 ./build/bin/coursework dense > out/dense.csv
 cd scripts
-python3 graph_time.py
-python3 graph_memory.py
+python3 graph1.py
+python3 graph2.py
+python3 graph3.py
+python3 graph4.py
 ```
 
-The scripts save `out/graph_time.png` and `out/graph_memory.png`.
+The scripts save `out/graph1.png`, `out/graph2.png`, `out/graph3.png` and `out/graph4.png`.
 
 ## Complexity
 
@@ -112,7 +114,7 @@ The result depends mostly on density, not only on the number of vertices. At 100
 
 For memory, the sparse list is much smaller than the matrix (57,616 B vs 2,566,416 B at 800 vertices), but the `n x n` result dominates the total, so the total memory of both algorithms is close. On the dense graph the list is larger than the matrix (10,233,616 B vs 2,566,416 B), and Dijkstra needs about 5 times more total memory.
 
-Time and memory graphs are in `out/graph_time.png` and `out/graph_memory.png`.
+Time and memory graphs are in `out/graph1.png`, `out/graph2.png`, `out/graph3.png` and `out/graph4.png`.
 
 Conclusion: repeated Dijkstra is the better choice for sparse graphs. Floyd-Warshall is the better choice for dense graphs. For intermediate density the choice depends on the constants and on whether the graph is already stored as a matrix or as a list.
 
