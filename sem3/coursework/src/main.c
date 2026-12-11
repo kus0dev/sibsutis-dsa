@@ -71,13 +71,13 @@ static _Bool same_dist(int *a, int *b, int n) {
     return true;
 }
 
-// average Dijkstra APSP time, returns the last distance matrix
-static int *measure_dijkstra(graph_list *g, int iters, double *time) {
+// average Dijkstra time on matrix graph, returns the last distance matrix
+static int *measure_dijkstra_matrix(graph_matrix *g, int iters, double *time) {
     int *result = NULL;
     double total = 0;
     for (int i = 0; i < iters; i++) {
         double t = wtime();
-        int *dist = dijkstra_apsp(g);
+        int *dist = dijkstra_apsp_matrix(g);
         total += wtime() - t;
         if (!dist) return NULL;
         if (i == iters - 1) result = dist;
@@ -87,15 +87,15 @@ static int *measure_dijkstra(graph_list *g, int iters, double *time) {
     return result;
 }
 
-// average Floyd-Warshall time, returns the last distance matrix
-static int *measure_floyd(graph_matrix *base, int iters, double *time) {
+// average Floyd-Warshall time on matrix graph, returns the last distance matrix
+static int *measure_floyd_matrix(graph_matrix *base, int iters, double *time) {
     int n = base->n;
     int *result = NULL;
     double total = 0;
     for (int i = 0; i < iters; i++) {
         graph_matrix *g = check_alloc(graph_matrix_copy(base));
         double t = wtime();
-        floyd_warshall(g);
+        floyd_warshall_matrix(g);
         total += wtime() - t;
         if (i == iters - 1) {
             result = check_alloc(malloc((size_t)n * n * sizeof(*result)));
@@ -109,10 +109,44 @@ static int *measure_floyd(graph_matrix *base, int iters, double *time) {
     return result;
 }
 
+// average Dijkstra time on adjacency list, returns the last distance matrix
+static int *measure_dijkstra_list(graph_list *g, int iters, double *time) {
+    int *result = NULL;
+    double total = 0;
+    for (int i = 0; i < iters; i++) {
+        double t = wtime();
+        int *dist = dijkstra_apsp_list(g);
+        total += wtime() - t;
+        if (!dist) return NULL;
+        if (i == iters - 1) result = dist;
+        else free(dist);
+    }
+    *time = total / iters;
+    return result;
+}
+
+// average Floyd-Warshall time on adjacency list, returns the last distance matrix
+static int *measure_floyd_list(graph_list *g, int iters, double *time) {
+    int *result = NULL;
+    double total = 0;
+    for (int i = 0; i < iters; i++) {
+        double t = wtime();
+        int *dist = floyd_warshall_list(g);
+        total += wtime() - t;
+        if (!dist) return NULL;
+        if (i == iters - 1) result = dist;
+        else free(dist);
+    }
+    *time = total / iters;
+    return result;
+}
+
 // time and memory table for one graph family
 static void run_family(char *name, _Bool sparse) {
     printf("# %s graph, average of %d runs\n", name, ITERS);
-    printf("n,edges,dijkstra_s,floyd_s,matrix_b,list_b,dijkstra_total_b,floyd_total_b\n");
+    printf("n,edges,matrix_b,list_b,output_b,"
+           "dijkstra_matrix_s,floyd_matrix_s,dijkstra_list_s,floyd_list_s,"
+           "dijkstra_matrix_b,floyd_matrix_b,dijkstra_list_b,floyd_list_b\n");
 
     for (int i = 0; i < SIZE_COUNT; i++) {
         int n = *(SIZES + i);
@@ -124,29 +158,46 @@ static void run_family(char *name, _Bool sparse) {
         size_t matrix_b = graph_matrix_memory(m);
         size_t list_b = graph_list_memory(l);
         size_t output_b = (size_t)n * n * sizeof(int);
-        size_t dijkstra_b = list_b + output_b;  // graph + all-pairs result
-        size_t floyd_b = matrix_b;              // result is written in place
+        size_t dijkstra_matrix_b = matrix_b + output_b;
+        size_t floyd_matrix_b = matrix_b;
+        size_t dijkstra_list_b = list_b + output_b;
+        size_t floyd_list_b = list_b + output_b;
 
-        double dijkstra_time = 0, floyd_time = 0;
-        int *dijkstra_dist = measure_dijkstra(l, ITERS, &dijkstra_time);
-        int *floyd_dist = measure_floyd(m, ITERS, &floyd_time);
-        if (!dijkstra_dist || !floyd_dist) {
+        double dijkstra_matrix_time = 0, floyd_matrix_time = 0;
+        double dijkstra_list_time = 0, floyd_list_time = 0;
+        int *dijkstra_matrix_dist = measure_dijkstra_matrix(m, ITERS,
+                                                            &dijkstra_matrix_time);
+        int *floyd_matrix_dist = measure_floyd_matrix(m, ITERS,
+                                                      &floyd_matrix_time);
+        int *dijkstra_list_dist = measure_dijkstra_list(l, ITERS,
+                                                        &dijkstra_list_time);
+        int *floyd_list_dist = measure_floyd_list(l, ITERS,
+                                                  &floyd_list_time);
+        if (!dijkstra_matrix_dist || !floyd_matrix_dist ||
+            !dijkstra_list_dist || !floyd_list_dist) {
             fprintf(stderr, "Allocation error\n");
             exit(EXIT_FAILURE);
         }
 
-        if (!same_dist(dijkstra_dist, floyd_dist, n)) {
+        if (!same_dist(dijkstra_matrix_dist, floyd_matrix_dist, n) ||
+            !same_dist(dijkstra_matrix_dist, dijkstra_list_dist, n) ||
+            !same_dist(dijkstra_matrix_dist, floyd_list_dist, n)) {
             fprintf(stderr, "%s graph, n = %d: distances differ\n", name, n);
             exit(EXIT_FAILURE);
         }
 
-        printf("%d,%d,%.9f,%.9f,%zu,%zu,%zu,%zu\n",
-               n, edges, dijkstra_time, floyd_time,
-               matrix_b, list_b, dijkstra_b, floyd_b);
+        printf("%d,%d,%zu,%zu,%zu,%.9f,%.9f,%.9f,%.9f,%zu,%zu,%zu,%zu\n",
+               n, edges, matrix_b, list_b, output_b,
+               dijkstra_matrix_time, floyd_matrix_time,
+               dijkstra_list_time, floyd_list_time,
+               dijkstra_matrix_b, floyd_matrix_b,
+               dijkstra_list_b, floyd_list_b);
         fflush(stdout);
 
-        free(dijkstra_dist);
-        free(floyd_dist);
+        free(dijkstra_matrix_dist);
+        free(floyd_matrix_dist);
+        free(dijkstra_list_dist);
+        free(floyd_list_dist);
         graph_matrix_free(m);
         graph_list_free(l);
     }
