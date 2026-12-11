@@ -12,7 +12,6 @@ plt.plot(n, data[:, 9] / kb, "s-", color="green", label="Dijkstra", markersize=4
 plt.plot(n, data[:, 10] / kb, "x--", color="red", label="Floyd-Warshall",
          markersize=4, linewidth=1.5)
 plt.title("Плотный граф, матрица")
-plt.yscale("log")
 plt.xticks(n, [str(int(x)) for x in n])
 plt.xlabel("Количество вершин")
 plt.ylabel("Память, КБ")
