@@ -88,22 +88,17 @@ static int *measure_dijkstra_matrix(graph_matrix *g, int iters, double *time) {
 }
 
 // average Floyd-Warshall time on matrix graph, returns the last distance matrix
-static int *measure_floyd_matrix(graph_matrix *base, int iters, double *time) {
-    int n = base->n;
+static int *measure_floyd_matrix(graph_matrix *g, int iters, double *time) {
     int *result = NULL;
     double total = 0;
     for (int i = 0; i < iters; i++) {
-        graph_matrix *g = check_alloc(graph_matrix_copy(base));
+        // prepare the distance matrix before timing
+        int *dist = check_alloc(floyd_matrix_dist(g));
         double t = wtime();
-        floyd_warshall_matrix(g);
+        floyd_warshall(dist, g->n);
         total += wtime() - t;
-        if (i == iters - 1) {
-            result = check_alloc(malloc((size_t)n * n * sizeof(*result)));
-            for (int u = 0; u < n; u++)
-                for (int v = 0; v < n; v++)
-                    *(result + (size_t)u * n + v) = *(*(g->weight + u) + v);
-        }
-        graph_matrix_free(g);
+        if (i == iters - 1) result = dist;
+        else free(dist);
     }
     *time = total / iters;
     return result;
@@ -130,10 +125,11 @@ static int *measure_floyd_list(graph_list *g, int iters, double *time) {
     int *result = NULL;
     double total = 0;
     for (int i = 0; i < iters; i++) {
+        // prepare the distance matrix before timing
+        int *dist = check_alloc(floyd_list_dist(g));
         double t = wtime();
-        int *dist = floyd_warshall_list(g);
+        floyd_warshall(dist, g->n);
         total += wtime() - t;
-        if (!dist) return NULL;
         if (i == iters - 1) result = dist;
         else free(dist);
     }
@@ -167,21 +163,21 @@ static void run_family(char *name, _Bool sparse) {
         double dijkstra_list_time = 0, floyd_list_time = 0;
         int *dijkstra_matrix_dist = measure_dijkstra_matrix(m, ITERS,
                                                             &dijkstra_matrix_time);
-        int *floyd_matrix_dist = measure_floyd_matrix(m, ITERS,
-                                                      &floyd_matrix_time);
+        int *floyd_matrix_result = measure_floyd_matrix(m, ITERS,
+                                                        &floyd_matrix_time);
         int *dijkstra_list_dist = measure_dijkstra_list(l, ITERS,
                                                         &dijkstra_list_time);
-        int *floyd_list_dist = measure_floyd_list(l, ITERS,
-                                                  &floyd_list_time);
-        if (!dijkstra_matrix_dist || !floyd_matrix_dist ||
-            !dijkstra_list_dist || !floyd_list_dist) {
+        int *floyd_list_result = measure_floyd_list(l, ITERS,
+                                                    &floyd_list_time);
+        if (!dijkstra_matrix_dist || !floyd_matrix_result ||
+            !dijkstra_list_dist || !floyd_list_result) {
             fprintf(stderr, "Allocation error\n");
             exit(EXIT_FAILURE);
         }
 
-        if (!same_dist(dijkstra_matrix_dist, floyd_matrix_dist, n) ||
+        if (!same_dist(dijkstra_matrix_dist, floyd_matrix_result, n) ||
             !same_dist(dijkstra_matrix_dist, dijkstra_list_dist, n) ||
-            !same_dist(dijkstra_matrix_dist, floyd_list_dist, n)) {
+            !same_dist(dijkstra_matrix_dist, floyd_list_result, n)) {
             fprintf(stderr, "%s graph, n = %d: distances differ\n", name, n);
             exit(EXIT_FAILURE);
         }
@@ -195,9 +191,9 @@ static void run_family(char *name, _Bool sparse) {
         fflush(stdout);
 
         free(dijkstra_matrix_dist);
-        free(floyd_matrix_dist);
+        free(floyd_matrix_result);
         free(dijkstra_list_dist);
-        free(floyd_list_dist);
+        free(floyd_list_result);
         graph_matrix_free(m);
         graph_list_free(l);
     }

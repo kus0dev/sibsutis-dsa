@@ -7,10 +7,13 @@
 // distance to an unreachable vertex
 #define INF INT_MAX
 
-// Floyd-Warshall on adjacency matrix, matrix becomes distance matrix
-void floyd_warshall_matrix(graph_matrix *g);
+// Floyd-Warshall on n x n distance matrix, updates it in place
+void floyd_warshall(int *dist, int n);
 
-// Floyd-Warshall from adjacency list, returns n x n distance matrix
-int *floyd_warshall_list(graph_list *g);
+// build n x n distance matrix from adjacency matrix
+int *floyd_matrix_dist(graph_matrix *g);
+
+// build n x n distance matrix from adjacency list
+int *floyd_list_dist(graph_list *g);
 
 #endif
