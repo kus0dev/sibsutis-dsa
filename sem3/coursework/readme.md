@@ -6,11 +6,12 @@
 
 Implement both algorithms in C. Compare their efficiency on sparse and dense graphs with different numbers of vertices, measure execution time and memory usage, and include the results in the report.
 
-## Requirements
+The algorithms are implemented for both graph representations:
 
-1. Research and implement the selected algorithms in C, conduct an experimental study, and include the results in the report.
-2. Write a report according to the template.
-3. Create a 3-5 minute presentation about the algorithms, their efficiency, and applicability depending on the dataset.
+- **matrix approach:** Dijkstra on an adjacency matrix and Floyd-Warshall on an adjacency matrix;
+- **list approach:** Dijkstra on an adjacency list and Floyd-Warshall on an adjacency list.
+
+Algorithms are compared only inside the same representation: matrix with matrix, list with list.
 
 ## Functions
 
@@ -27,15 +28,19 @@ Graph functions in `graph.{h,c}`:
 - `graph_list *graph_list_from_matrix(graph_matrix *g);`
 
 Dijkstra functions in `dijkstra.{h,c}`:
+- `int *dijkstra_matrix(graph_matrix *g, int src);`
 - `int *dijkstra_list(graph_list *g, int src);`
-- `int *dijkstra_apsp(graph_list *g);`
+- `int *dijkstra_apsp_matrix(graph_matrix *g);`
+- `int *dijkstra_apsp_list(graph_list *g);`
 
-Floyd-Warshall function in `floyd.{h,c}`:
-- `void floyd_warshall(graph_matrix *g);`
+Floyd-Warshall functions in `floyd.{h,c}`:
+- `void floyd_warshall(int *dist, int n);`
+- `int *floyd_matrix_dist(graph_matrix *g);`
+- `int *floyd_list_dist(graph_list *g);`
 
 The binary heap is in `minheap.{h,c}`. It stores a distance as the key and a vertex number as the value. A shorter distance adds a new pair to the heap, and old pairs are skipped later. This is the lazy version of `decrease_key`, so the heap does not need to find and update old entries.
 
-`floyd_warshall` works in place: the adjacency matrix becomes the distance matrix. A zero between different vertices means "no edge" and is replaced by `INF` before the main loops.
+`floyd_matrix_dist` builds an `n x n` distance matrix from the adjacency matrix: a zero between different vertices means "no edge" and is replaced by `INF`. `floyd_list_dist` builds the same matrix from the adjacency list. `floyd_warshall` then runs the triple loop on the prepared matrix and updates it in place.
 
 ## Experimental Research
 
@@ -43,9 +48,11 @@ The binary heap is in `minheap.{h,c}`. It stores a distance as the key and a ver
 - Dense graph: a complete graph with weights in `[1; 100]`.
 - Number of vertices: `100`, `200`, `400`, `800`.
 - Execution time is the average of 5 runs, `gcc -O0`.
-- Memory is measured for the graph and the all-pairs result. Dijkstra stores the adjacency list and an `n x n` distance matrix. Floyd-Warshall stores the adjacency matrix and writes the result into it, so its graph memory is also its result memory.
+- The input matrix/list and the distance matrix for Floyd-Warshall are prepared before the timer starts, so only the algorithm itself is timed.
+- Four variants are measured on every graph: Dijkstra matrix, Floyd matrix, Dijkstra list, Floyd list.
+- All four distance matrices are compared with each other. They are equal in all experiments.
+- Memory is measured for the graph and the all-pairs result. Matrix Dijkstra stores the matrix and a separate `n x n` result. Matrix Floyd-Warshall uses one `n x n` distance matrix as both workspace and result. List Dijkstra and list Floyd-Warshall both store the list and a separate `n x n` result.
 - Dijkstra also allocates `dist`, `used` and a heap for one source. These arrays are `O(V)`, but the lazy heap can grow up to `O(E)` pairs in the worst case.
-- Both algorithms are run on every graph and their distance matrices are compared. They are equal in all experiments.
 
 Run commands:
 ```
@@ -58,73 +65,113 @@ python3 graph1.py
 python3 graph2.py
 python3 graph3.py
 python3 graph4.py
+python3 graph5.py
+python3 graph6.py
+python3 graph7.py
+python3 graph8.py
 ```
 
-The scripts save `out/graph1.png`, `out/graph2.png`, `out/graph3.png` and `out/graph4.png`.
+The scripts save `out/graph1.png` ... `out/graph8.png`: time and memory graphs for matrix and list representations, separately for sparse and dense graphs.
 
 ## Complexity
 
-Let V be the number of vertices and E the number of edges.
+Let V be the number of vertices and E be the number of edges.
 
-- Floyd-Warshall: `O(V^3)` time and `O(V^2)` memory. The matrix is processed in place.
-- Dijkstra from one source: `O((V + E) log V)` time with a binary heap. For all vertices this is `O(V (V + E) log V)`.
-- Sparse graph (`E = O(V)`): Dijkstra APSP is `O(V^2 log V)`, Floyd-Warshall is `O(V^3)`. Dijkstra should win.
-- Dense graph (`E = O(V^2)`): Dijkstra APSP is `O(V^3 log V)`, Floyd-Warshall is `O(V^3)`. Floyd-Warshall should win because it has a smaller constant and simple sequential memory access.
-- Dijkstra memory: `O(V + E)` for the list, `O(V^2)` for the result, and `O(V + E)` extra for the lazy heap. Floyd-Warshall memory: `O(V^2)`.
-- Dijkstra needs non-negative edge weights. Floyd-Warshall also works with negative edges if there is no negative cycle.
+**Matrix representation**
+
+- Dijkstra from one source with a heap and a full row scan: `O(V^2 + E log V)` time, or `O(V^2)` per source in a dense matrix. For all vertices: `O(V^3 + V E log V)`.
+- Floyd-Warshall on the matrix: `O(V^3)` time.
+- Dijkstra needs the input matrix and a separate result matrix: `O(V^2)` plus `O(V^2)`. Floyd-Warshall writes the result in place: `O(V^2)`.
+- On a sparse graph the matrix itself is redundant: both algorithms still process `V^2` cells, so the matrix approach does not benefit from the small number of edges.
+
+**List representation**
+
+- Dijkstra from one source: `O((V + E) log V)` time; for all vertices: `O(V (V + E) log V)`.
+- Floyd-Warshall builds an `n x n` distance matrix from the list and then runs `O(V^3)` loops.
+- Dijkstra stores the list, the result matrix and auxiliary arrays: `O(V + E + V^2)`.
+- Floyd-Warshall stores the list and the result matrix: `O(V + E + V^2)`.
+- On a sparse graph Dijkstra uses only the existing edges. On a dense graph the list contains `2E = O(V^2)` nodes, and Dijkstra pays for many heap operations.
+
+Dijkstra needs non-negative edge weights. Floyd-Warshall also works with negative edges if there is no negative cycle.
 
 ## Results
 
 `gcc -O0`, average of 5 runs. Time in seconds.
 
-**Sparse graph** (average degree 4)
+**Sparse graph, matrix representation** (average degree 4)
 
-| n | edges | Dijkstra | Floyd-Warshall | Floyd / Dijkstra |
+| n | edges | Dijkstra matrix | Floyd matrix | Dijkstra / Floyd |
 |---:|---:|---:|---:|---:|
-| 100 | 200 | 0.001509 | 0.002305 | 1.53 |
-| 200 | 400 | 0.006910 | 0.017778 | 2.57 |
-| 400 | 800 | 0.030992 | 0.133026 | 4.29 |
-| 800 | 1,600 | 0.135739 | 1.069593 | 7.88 |
+| 100 | 200 | 0.003628 | 0.002189 | 1.66 |
+| 200 | 400 | 0.023564 | 0.017311 | 1.36 |
+| 400 | 800 | 0.158256 | 0.129427 | 1.22 |
+| 800 | 1,600 | 1.174144 | 1.034036 | 1.14 |
 
-**Dense graph** (complete)
+**Sparse graph, list representation** (average degree 4)
 
-| n | edges | Dijkstra | Floyd-Warshall | Dijkstra / Floyd |
+| n | edges | Dijkstra list | Floyd list | Floyd / Dijkstra |
 |---:|---:|---:|---:|---:|
-| 100 | 4,950 | 0.011075 | 0.003005 | 3.69 |
-| 200 | 19,900 | 0.083263 | 0.022220 | 3.75 |
-| 400 | 79,800 | 1.075670 | 0.165558 | 6.50 |
-| 800 | 319,600 | 28.713487 | 1.264846 | 22.70 |
+| 100 | 200 | 0.001565 | 0.002162 | 1.38 |
+| 200 | 400 | 0.006950 | 0.017386 | 2.50 |
+| 400 | 800 | 0.029285 | 0.129324 | 4.42 |
+| 800 | 1,600 | 0.127992 | 1.030174 | 8.05 |
 
-**Memory** (bytes)
+**Dense graph, matrix representation** (complete)
 
-| n | matrix | list sparse | Dijkstra sparse | list dense | Dijkstra dense |
-|---:|---:|---:|---:|---:|---:|
-| 100 | 40,816 | 7,216 | 47,216 | 159,216 | 199,216 |
-| 200 | 161,616 | 14,416 | 174,416 | 638,416 | 798,416 |
-| 400 | 643,216 | 28,816 | 668,816 | 2,556,816 | 3,196,816 |
-| 800 | 2,566,416 | 57,616 | 2,617,616 | 10,233,616 | 12,793,616 |
+| n | edges | Dijkstra matrix | Floyd matrix | Dijkstra / Floyd |
+|---:|---:|---:|---:|---:|
+| 100 | 4,950 | 0.008761 | 0.003097 | 2.83 |
+| 200 | 19,900 | 0.047018 | 0.020811 | 2.26 |
+| 400 | 79,800 | 0.279643 | 0.160702 | 1.74 |
+| 800 | 319,600 | 1.878783 | 1.302212 | 1.44 |
 
-`Dijkstra sparse` and `Dijkstra dense` are the adjacency list plus the `n x n` result matrix. Floyd-Warshall uses only the matrix column, because the result is written in place.
+**Dense graph, list representation** (complete)
 
-On sparse graphs Dijkstra is faster at every size, and the gap grows with `n`: 1.53 times at 100 vertices and 7.88 times at 800. Floyd-Warshall always performs `V^3` checks, so it cannot use the small number of edges.
+| n | edges | Dijkstra list | Floyd list | Dijkstra / Floyd |
+|---:|---:|---:|---:|---:|
+| 100 | 4,950 | 0.011038 | 0.002960 | 3.73 |
+| 200 | 19,900 | 0.078183 | 0.020965 | 3.73 |
+| 400 | 79,800 | 1.435052 | 0.169122 | 8.49 |
+| 800 | 319,600 | 28.454361 | 1.310679 | 21.71 |
 
-On dense graphs Floyd-Warshall is faster at every size: 3.69 times at 100 vertices and 22.70 times at 800. Dijkstra scans all edges from every vertex and also pays for heap operations, which gives the extra `log V` factor.
+**Memory, matrix representation** (bytes)
 
-The result depends mostly on density, not only on the number of vertices. At 100 vertices Dijkstra is already faster on the sparse graph, while Floyd-Warshall is faster on the dense graph. At 800 vertices the difference is much larger in both cases.
+| n | matrix | Dijkstra total | Floyd total |
+|---:|---:|---:|---:|
+| 100 | 40,816 | 80,816 | 40,816 |
+| 200 | 161,616 | 321,616 | 161,616 |
+| 400 | 643,216 | 1,283,216 | 643,216 |
+| 800 | 2,566,416 | 5,126,416 | 2,566,416 |
 
-For memory, the sparse list is much smaller than the matrix (57,616 B vs 2,566,416 B at 800 vertices), but the `n x n` result dominates the total, so the total memory of both algorithms is close. On the dense graph the list is larger than the matrix (10,233,616 B vs 2,566,416 B), and Dijkstra needs about 5 times more total memory.
+**Memory, list representation** (bytes)
 
-Time and memory graphs are in `out/graph1.png`, `out/graph2.png`, `out/graph3.png` and `out/graph4.png`.
+| n | list sparse | Dijkstra sparse | Floyd sparse | list dense | Dijkstra dense | Floyd dense |
+|---:|---:|---:|---:|---:|---:|---:|
+| 100 | 7,216 | 47,216 | 47,216 | 159,216 | 199,216 | 199,216 |
+| 200 | 14,416 | 174,416 | 174,416 | 638,416 | 798,416 | 798,416 |
+| 400 | 28,816 | 668,816 | 668,816 | 2,556,816 | 3,196,816 | 3,196,816 |
+| 800 | 57,616 | 2,617,616 | 2,617,616 | 10,233,616 | 12,793,616 | 12,793,616 |
 
-Conclusion: repeated Dijkstra is the better choice for sparse graphs. Floyd-Warshall is the better choice for dense graphs. For intermediate density the choice depends on the constants and on whether the graph is already stored as a matrix or as a list.
+On the sparse graph the list approach is much better than the matrix approach. Dijkstra list is the fastest variant: at 800 vertices it takes 0.127992 s, while the fastest matrix variant (Floyd matrix) takes 1.034036 s. Inside the matrix representation Floyd-Warshall is faster at every size, because matrix Dijkstra still scans all `V^2` cells from every source and pays for heap operations.
+
+On the dense graph the matrix representation is faster and smaller than the list representation for Dijkstra. At 800 vertices the two Floyd variants are almost equal: matrix Floyd takes 1.302212 s and list Floyd 1.310679 s. List Floyd uses 12,793,616 bytes, while matrix Floyd uses 2,566,416 bytes. Dijkstra list is the slowest dense variant: 28.454361 s, about 21.71 times slower than Floyd list.
+
+The results show that the classical rule "Dijkstra for sparse, Floyd-Warshall for dense" is true only when the graph representation is also taken into account. For a list representation Dijkstra wins on sparse graphs and Floyd-Warshall wins on dense graphs. For a matrix representation Floyd-Warshall wins on both graph types, because the matrix itself makes sparse storage and sparse traversal impossible.
+
+## Conclusion
+
+- If the graph is sparse and stored as an adjacency list, repeated Dijkstra is the best choice.
+- If the graph is dense and stored as a matrix, Floyd-Warshall is the best choice: it is faster and needs only one matrix.
+- If the graph is dense and stored as a list, Floyd-Warshall is still faster, but the list takes much more memory than the matrix.
+- Matrix Dijkstra is not competitive for APSP: the matrix forces a full row scan from every vertex, and the result needs a second `V^2` matrix.
 
 ## Review Questions
 
 - What is the All-Pairs Shortest Path problem?
 - Main steps of Dijkstra's algorithm.
 - Main steps of the Floyd-Warshall algorithm.
-- Computational complexity of both algorithms.
+- Computational complexity of both algorithms for matrix and list representations.
 - Why does graph density change the better algorithm?
+- Why does the graph representation change the result of the comparison?
 - Limitations of Dijkstra's algorithm.
-- How does the graph representation affect time and memory?
 - When is it better to run Dijkstra from every vertex instead of Floyd-Warshall?

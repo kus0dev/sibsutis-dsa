@@ -1,17 +1,16 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-# dense graph time
-dense = np.loadtxt("../out/dense.csv", delimiter=',', skiprows=2)
-n = dense[:, 0]
+# sparse graph, adjacency list representation, time
+data = np.loadtxt("../out/sparse.csv", delimiter=',', skiprows=2)
+n = data[:, 0]
 
 plt.figure(figsize=(10, 6))
-plt.plot(n, dense[:, 2], "s-", color="green", label="Dijkstra", markersize=4,
+plt.plot(n, data[:, 7], "s-", color="green", label="Dijkstra", markersize=4,
          linewidth=1.5)
-plt.plot(n, dense[:, 3], "x-", color="red", label="Floyd-Warshall", markersize=4,
+plt.plot(n, data[:, 8], "x--", color="red", label="Floyd-Warshall", markersize=4,
          linewidth=1.5)
-plt.title("Плотный граф")
-plt.yscale("log")
+plt.title("Разреженный граф, список")
 plt.xticks(n, [str(int(x)) for x in n])
 plt.xlabel("Количество вершин")
 plt.ylabel("Время выполнения, с")
